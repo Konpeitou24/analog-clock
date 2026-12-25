@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<select id="theme"></select>
+<div style="width:min(90vw,80vh)">
+  <analog-clock id="clock" theme="neon"></analog-clock>
+</div>
+<script src="clock.js"></script>
+<script>
+  const clock = document.getElementById('clock');
+  const select = document.getElementById('theme');
+
+  // テーマの一覧を定数から作る
+  for (const [name, value] of Object.entries(ClockTheme)) select.add(new Option(name, value));
+  select.onchange = () => clock.setAttribute('theme', select.value);
+
+  // 端末のライト／ダーク設定に合わせて切り替える
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const applyMode = () => clock.setAttribute('mode', dark.matches ? ClockMode.DARK : ClockMode.LIGHT);
+  dark.addEventListener('change', applyMode);
+  applyMode();
+</script>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>着せ替えアナログ時計</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#10131c;color:#e8ecf5;font-family:sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2%}
+main{flex:1;min-height:0;width:94%;display:flex;align-items:center;justify-content:center;container-type:size}
+analog-clock{width:min(100cqw,100cqh)}
+main{position:relative}
+/* Fluent のすりガラスを見せるための、見本ページだけの背景 */
+#orbs{position:absolute;width:min(100cqw,100cqh);aspect-ratio:1;pointer-events:none}
+#orbs[hidden]{display:none}
+#orbs i{position:absolute;border-radius:50%;width:40%;height:40%}
+#orbs i:first-child{left:0;top:0;background:linear-gradient(135deg,var(--orb,#0078d4),#29c3e0)}
+#orbs i:last-child{right:0;bottom:0;background:linear-gradient(135deg,#f04fa0,#8b5cf6)}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:.5em;width:94%}
+nav:last-child{padding-bottom:4%}
+button{font:inherit;color:inherit;background:#1b2133;border:1px solid #56678f;border-radius:2em;padding:.15em .55em;font-size:.8em}
+nav{row-gap:.3em!important}
+.pair{gap:1.5em}
+.pair span{display:flex;gap:.3em}
+#swatches{flex-wrap:nowrap}
+body{gap:1.2%!important}
+button[aria-pressed=true]{background:#e8ecf5;color:#10131c}
+body.light{background:#dfe3ea;color:#10131c}
+body.light button{background:#fff}
+body button[aria-pressed=true]{background:#3b6fe0;color:#fff;border-color:#3b6fe0}
+label{display:flex;align-items:center;gap:.5em;width:80%}
+input[type=range]{flex:1}
+output{min-width:2em}
+label.color{width:auto}
+body button.swatch{width:1.6em;height:1.6em;padding:0;flex:0 1 auto}
+input[type=text]{font:inherit;width:6.5em}
+#copies{align-items:center;font-size:.85em}
+textarea{width:90%;height:18%}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input[type=text],textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+p{margin:0;font-family:monospace;opacity:.75}
+</style>
+</head>
+<body>
+<main><div id="orbs"><i></i><i></i></div><analog-clock theme="fluent" mode="light" motion="tick"></analog-clock></main>
+<p id="name"></p>
+<nav id="themes"></nav>
+<nav class="pair"><span id="modes"></span><span id="motions"></span></nav>
+<nav id="wobbles"></nav>
+<label>透明度 <input id="opacity" type="range" min="0.1" max="1" step="0.05" value="1"></label>
+<label>暴れ具合 <input id="wobble" type="range" min="0" max="3" step="0.1" value="1"> <output id="wv">1</output></label>
+<nav id="swatches"></nav>
+<nav><label class="color">メインの色 <input id="color" type="color" value="#3b6fe0"> <input id="hex" type="text" placeholder="#ff8800" maxlength="7" size="8"></label><button id="reset">標準の色</button></nav>
+<nav id="copies">コピー <button data-f="clock.js">clock.js</button><button data-f="tag">タグ</button><button data-f="paste">貼るだけ版</button><button data-f="SPEC.md">仕様書</button></nav>
+<textarea id="manual" readonly hidden></textarea>
+<script src="clock.js"></script>
+<script>
+const clock=document.querySelector('analog-clock');
+function menu(id,attr,constName,values){
+  for(const [key,value] of Object.entries(values)){
+    const b=document.createElement('button');b.textContent=key;b.dataset.v=value;
+    b.onclick=()=>{clock.setAttribute(attr,value);show()};
+    document.getElementById(id).append(b);
+  }
+}
+function show(){
+  for(const [id,attr] of [['themes','theme'],['modes','mode'],['motions','motion'],['wobbles','wobble']])
+    for(const b of document.getElementById(id).children)b.setAttribute('aria-pressed',b.dataset.v===(clock.getAttribute(attr)??'1'));
+  slider.value=clock.getAttribute('wobble')??1;document.getElementById('wv').textContent=slider.value;
+  document.getElementById('name').textContent='ClockTheme.'+clock.getAttribute('theme').toUpperCase()+' / ClockMode.'+clock.getAttribute('mode').toUpperCase();
+  document.body.className=clock.getAttribute('mode');
+  document.getElementById('orbs').hidden=clock.getAttribute('theme')!=='fluent';
+}
+document.getElementById('opacity').oninput=e=>clock.setAttribute('opacity',e.target.value);
+const slider=document.getElementById('wobble');
+slider.oninput=()=>{clock.setAttribute('wobble',slider.value);show()};
+const picker=document.getElementById('color'),hex=document.getElementById('hex');
+picker.oninput=()=>{hex.value=picker.value;clock.setAttribute('color',picker.value)};
+hex.oninput=()=>{if(/^#[0-9a-f]{6}$/i.test(hex.value)){picker.value=hex.value;clock.setAttribute('color',hex.value)}};
+new MutationObserver(()=>{
+  const o=document.getElementById('orbs'),c=clock.getAttribute('color');
+  c?o.style.setProperty('--orb',c):o.style.removeProperty('--orb');
+}).observe(clock,{attributeFilter:['color']});
+document.getElementById('reset').onclick=()=>{hex.value='';clock.removeAttribute('color')};
+for(const [name,value] of Object.entries(ClockColor)){
+  const b=document.createElement('button');b.className='swatch';b.style.background=value;b.title=name;b.setAttribute('aria-label','色 '+name);
+  b.onclick=()=>{picker.value=hex.value=value;clock.setAttribute('color',value)};
+  document.getElementById('swatches').append(b);
+}
+menu('wobbles','wobble','ClockWobble',ClockWobble);
+menu('themes','theme','ClockTheme',ClockTheme);menu('modes','mode','ClockMode',ClockMode);menu('motions','motion','ClockMotion',ClockMotion);show();
+
+// コピー用の中身は先に読み込んでおく（押した直後でないとコピーできないため）
+const tagLine='<analog-clock theme="neon" mode="dark" motion="tick" wobble="1"></analog-clock>';
+const sc='<scr'+'ipt', ec='</scr'+'ipt>';
+const texts={tag:sc+' src="clock.js">'+ec+'\n'+tagLine};
+Promise.all(['clock.js','SPEC.md'].map(async f=>{const r=await fetch(f);if(r.ok)texts[f]=await r.text()})).then(()=>{
+  if(texts['clock.js'])texts.paste=[sc+'>',texts['clock.js'],ec,'<div style="width:min(90vw,90vh)">',tagLine,'</div>'].join('\n');
+}).catch(()=>{});
+for(const b of document.querySelectorAll('#copies button')){
+  const label=b.textContent;
+  b.onclick=async()=>{
+    const text=texts[b.dataset.f],box=document.getElementById('manual');
+    if(!text){b.textContent='読み込み中';setTimeout(()=>b.textContent=label,1500);return}
+    try{await navigator.clipboard.writeText(text);box.hidden=true;b.textContent='コピー済み'}
+    catch(e){box.hidden=false;box.value=text;box.focus();box.select();b.textContent='長押しでコピー'}
+    setTimeout(()=>b.textContent=label,1500);
+  };
+}
+
+</script>
+</body>
+</html>
